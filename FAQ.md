@@ -7,23 +7,51 @@ TODO-write this up!
 
 There are a number of methods used to route information so that changes happen inside the page, I acknowledge this is confusing, and some tidying up is likely once this documentation clarifies what is happening. 
 
+#### General, no exceptions, route
+
+Note there are topics - that recognize MQTT topics, and there are elements, that render those topics.  At the moment that is a 1:1 relationship. 
+...
+* Mqtt subscriptions most (except for "wired") go to Node's message_received
+* MqttNode's mesage_received -> 
+* MqttNode.topicValueSet -> mt
+* MqttTopic.message_received(topic, message) -> el; then (before possibly rerendering and updating graph)
+* MessageReceived.topicValueSet 
+
 #### Via a slot e.g. `frugal_iot/id` to the name displayed on the node. 
 
-Each node has a `MqttGroupFrugalIot`
-containing a slot `el('slot', {name: 'name', class: 'name'})`
+Each node has a `MqttGroupFrugalIot`.
+`MqttGroupFrugalIot.render`sets up a slot `el('slot', {name: 'name', class: 'name'})`
 
-In the specification of the `frugal_iot` group.
+Then in the specification of the `frugal_iot` group.
 ```
 frugal_iot:
-  ...
-  - leaf:     id
-    slot:     id
-    name:     Node ID
+ ...
+ - leaf:     name
+    slot:     name
+    name:     Node Name
     type:     text
     display:  text
-    rw:       r
+    rw:       w
+    retain:   true
 ```
-So in `MqttNode.addGroupFromTemplate` id leaf is specified to be a `MqttText` that gets a `slot` attribute and so ends up in that position.
+So in `MqttNode.addGroupFromTemplate`, the `name` leaf is specified to be a `MqttText` that gets a `slot` attribute and so ends up in there. 
+
+TODO write up how the incoming message creates or modifies that `MqttText`
+
+#### Special casing in `topicChanged`, e.g. The Battery Indicator image 
+
+1. `battery/battery' is configured in `discover_mod` as a Text field
+2. `MqttReceiver.topicValueSet` calls `MqttNode.topicChanged`
+3. `MqttNode.topicChanged` catches special cases, including `battery` and sets the src of the node's batteryIndicator
+4. `MqttGroupFrugalIot.render` has `this.state.elements.batteryIndicator = el('img', {src: xxx})`
+
+TODO: Improvements to make: instead, at step 2, set the attribute `batteryindicator` of the node, then route that with code similar to topicChanged
+
+#### ledbuiltin to the indicator on the summary line of the node
+
+1. In `discover_mod.ledbuiltin.on` uses `discover_io.on` which is a `toggle`. 
+2. `MqttReceiver.topicValueSet` sets attribute on node
+3. 
 
 #### Via setAttribute
 TODO-write up
