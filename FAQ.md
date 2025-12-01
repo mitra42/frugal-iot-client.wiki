@@ -7,22 +7,66 @@ TODO-write this up!
 
 There are a number of methods used to route information so that changes happen inside the page, I acknowledge this is confusing, and some tidying up is likely once this documentation clarifies what is happening. 
 
-#### General, no exceptions, route
+#### Structure 
 
-Note there are topics - that recognize MQTT topics, and there are elements, that render those topics.  At the moment that is a 1:1 relationship. 
+The hierarchy in a message such as `dev/lotus/esp123/sht/temperature/max`
+
+| example     | level                            | represented by         | Abbrev |
+|-------------|----------------------------------|------------------------|--------|
+| dev         | Organization (managing projects) | MqttOrganization       | MO     |
+| lotus       | Project (typically a place)      | MqttProject            | MP     |
+| esp123      | Node                             | MqttNode               | MN     |
+| sht         | Module (e.g. a sensor in a node) | MqttGroup              | MG     |
+| temperature | Leaf (a value from a sensor)     | MqttXxx (e.g. MqttBar) | MX     |
+| max         | Parameter (color, name, min, etc)| MqttXxx.state.max      |        |
+
+Further: 
+* All the MqttXxx (MX) are subclasses of MqttReceiver (MR)
+* A topic represents a pattern being matched for currently there is a 1:1 relationship between a MqttTopic and either a MqttXxx or MqttNode or MqttProject or MqttOrganization
+
+
+Note the terminology
+topicPath: dev/lotus/esp123/sht/temperature or dev/lotus/esp123/sht/temperature/max
+topicTwig: sht/temperature or sht/temperature/max
+topicLeaf: temperature or temperature/max
+topicParameter: max
+topic: ambiguous but usually topicPath (historically topic was used for any of the above)
+
+#### General, routing - when there are no exceptions
+
+Note that, in HTML's internal routing, a message can be set to `HTMLElement.setAttribute()` and it will be caught by `HTMLElement.changeAttribute` if, and only if, it is present in the `observedAttributes` for that element.  This is abbreviated here as `-> changeAttribute`
+
 ...
-* Mqtt subscriptions most (except for "wired") go to Node's message_received
-* MqttNode's mesage_received -> 
-* MqttNode.topicValueSet -> mt
-* MqttTopic.message_received(topic, message) -> el; then (before possibly rerendering and updating graph)
-* MessageReceived.topicValueSet 
+* A subscription maps usually a wild card topic for all messages that go to a node to the `messageReceived()` of a (MT) associated with a MqttNode (MN)
+* MT.message_received -> 
+* MN.topicValueSet -> finds the HTML Element (MX) associated with the topicLeaf 
+* MT.messageReceived ->
+* MR.topicValueSet -> then depends on if for a leaf e.g. `temperature` or a parameter `temperature/max`
+
+For leafs
+* MX.valueSet -> MR.valueSet
+* and looks for enclosing group MGX.changeAttribute
+
+For parameters
+* MR.parameterSet -> 
+* MT.parameterSet
+* & MX.changeAttribute -> MR.changeAttribute
+
+MGX.changeAttribute is for passing values up for summarizing in enclosing groups. 
+* MG.changeAttribute is subclassed by each group (MGX) e.g. `MqttGroupLedbuiltin` to display an LED
+* MG.changeAttribute should pass it up to any group it is also enclosed in (e.g. `ledbuiltin` is enclosed in `frugal-iot`) 
+  * TODO-42 this is to be written
+
+There is one notable exception that will be removed in TODO-42
+* MN.topicValueSet special cases `/frugal-iot/`
+* It uses a mapping of nodes to elements to direc
+
 
 #### Via a slot e.g. `frugal_iot/id` to the name displayed on the node. 
 
-Each node has a `MqttGroupFrugalIot`.
-`MqttGroupFrugalIot.render`sets up a slot `el('slot', {name: 'name', class: 'name'})`
+TODO-42 this exception will be removed
 
-Then in the specification of the `frugal_iot` group.
+In the specification of the `frugal_iot` group.
 ```
 frugal_iot:
  ...
@@ -34,11 +78,18 @@ frugal_iot:
     rw:       w
     retain:   true
 ```
+The `slot` field causes it to set an entry in the Node's 
+Each node has a `MqttGroupFrugalIot`.
+`MqttGroupFrugalIot.render`sets up a slot `el('slot', {name: 'name', class: 'name'})`
+
+
 So in `MqttNode.addGroupFromTemplate`, the `name` leaf is specified to be a `MqttText` that gets a `slot` attribute and so ends up in there. 
 
-TODO write up how the incoming message creates or modifies that `MqttText`
+MqttNode.topicValueSet routes anything such as dev/lotus/esp123/frugal_iot/name to e.g. the name's MqttText.changeAttribute
 
 #### Special casing in `topicChanged`, e.g. The Battery Indicator image 
+
+TODO-42 this exception will be removed
 
 1. `battery/battery' is configured in `discover_mod` as a Text field
 2. `MqttReceiver.topicValueSet` calls `MqttNode.topicChanged`
@@ -46,16 +97,6 @@ TODO write up how the incoming message creates or modifies that `MqttText`
 4. `MqttGroupFrugalIot.render` has `this.state.elements.batteryIndicator = el('img', {src: xxx})`
 
 TODO: Improvements to make: instead, at step 2, set the attribute `batteryindicator` of the node, then route that with code similar to topicChanged
-
-#### ledbuiltin to the indicator on the summary line of the node
-
-1. In `discover_mod.ledbuiltin.on` uses `discover_io.on` which is a `toggle`. 
-2. `MqttReceiver.topicValueSet` sets attribute on node
-3. 
-
-#### Via setAttribute
-TODO-write up
-
 
 ### html-element-extended
 
