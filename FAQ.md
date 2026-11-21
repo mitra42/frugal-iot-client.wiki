@@ -44,7 +44,7 @@ From the schema, which is mastered in `frugal-iot-server/config.d/schema/` and d
 
 ### How do I translate a string?
 
-Each language is a file in `languages/`. A key is its own English text, so English needs no file. Strings passed to `el()` as `textContent`, `title`, `placeholder` and similar attributes are translated automatically. Literal text passed as children is not, so write `el('p', {textContent: "Some text"})`, not `el('p', {}, ["Some text"])`. When you add a string, add it to `en.yaml` and to every other language file. `test/languages.test.js` checks that they match.
+Each language is a file in `languages/`. A key is its own English text, so English needs no file. Strings passed to `el()` as `textContent`, `title`, `placeholder` and similar attributes are translated automatically. Literal text passed as children is not, so write `el('p', {textContent: "Some text"})`, not `el('p', {}, ["Some text"])`. When you add a string, add it to `en.yaml` and to every other language file. `test/languages.test.js` checks that they match. See [Internationalization](Internationalization) for the details.
 
 ### Why can't my CSS reach inside a widget?
 
